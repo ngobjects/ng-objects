@@ -58,7 +58,7 @@ public class NGServletAdaptor extends HttpServlet {
 		}
 	}
 
-	private static void writeResponse( final NGResponse ngResponse, final HttpServletResponse servletResponse ) throws IOException {
+	static void writeResponse( final NGResponse ngResponse, final HttpServletResponse servletResponse ) throws IOException {
 
 		servletResponse.setStatus( ngResponse.status() );
 
@@ -74,10 +74,23 @@ public class NGServletAdaptor extends HttpServlet {
 
 		switch( ngResponse ) {
 			case NGStreamingResponse r -> {
-				servletResponse.setContentLengthLong( r.contentInputStreamLength() );
+				final Long length = r.contentInputStreamLength();
 
 				try( final OutputStream out = servletResponse.getOutputStream(); final InputStream inputStream = r.contentInputStream()) {
-					inputStream.transferTo( out );
+					if( length != null ) {
+						servletResponse.setContentLengthLong( length );
+						inputStream.transferTo( out );
+					}
+					else {
+						// Without a length, the content is sent chunked, each piece as it's read
+						final byte[] buffer = new byte[8192];
+						int read;
+
+						while( (read = inputStream.read( buffer )) != -1 ) {
+							out.write( buffer, 0, read );
+							out.flush();
+						}
+					}
 				}
 			}
 			case NGStandardResponse r -> {

@@ -54,4 +54,11 @@ public class NGResponses {
 	public static NGResponse streaming( final InputStream inputStream, final long length ) {
 		return new NGStreamingResponse( inputStream, length );
 	}
+
+	/**
+	 * @return A response whose content is read from the given stream and sent as it's read, until the stream ends. For content whose length isn't known up front, such as server-sent events.
+	 */
+	public static NGResponse streaming( final InputStream inputStream ) {
+		return new NGStreamingResponse( inputStream, null );
+	}
 }

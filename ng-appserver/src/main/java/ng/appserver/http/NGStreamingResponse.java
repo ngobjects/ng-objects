@@ -11,14 +11,14 @@ public class NGStreamingResponse extends NGStandardResponse {
 	private final InputStream _contentInputStream;
 
 	/**
-	 * Length of the stream to be streamed to the client
+	 * Length of the stream to be streamed to the client. null if it isn't known, in which case the content is sent as it's read from the stream, until the stream ends.
 	 */
-	private final long _contentInputStreamLength;
+	private final Long _contentInputStreamLength;
 
-	NGStreamingResponse( final InputStream inputStream, final long length ) {
+	NGStreamingResponse( final InputStream inputStream, final Long length ) {
 		Objects.requireNonNull( inputStream, "A streaming response can't be constructed with a null inputStream" );
 
-		if( length < 0 ) {
+		if( length != null && length < 0 ) {
 			throw new IllegalArgumentException( "A streaming response's can't be constructed with negative length. You passed in " + length );
 		}
 
@@ -30,7 +30,10 @@ public class NGStreamingResponse extends NGStandardResponse {
 		return _contentInputStream;
 	}
 
-	public long contentInputStreamLength() {
+	/**
+	 * @return The length of the stream. null if it isn't known.
+	 */
+	public Long contentInputStreamLength() {
 		return _contentInputStreamLength;
 	}
 }

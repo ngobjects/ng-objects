@@ -112,7 +112,7 @@ public class NGAdaptorJava extends NGAdaptor {
 				NGMultipartIterator::new );
 	}
 
-	private static void writeResponse( final HttpExchange exchange, final NGResponse response ) throws IOException {
+	static void writeResponse( final HttpExchange exchange, final NGResponse response ) throws IOException {
 
 		for( final NGCookie cookie : response.cookies() ) {
 			exchange.getResponseHeaders().add( "Set-Cookie", setCookieHeaderValue( cookie ) );
@@ -132,7 +132,7 @@ public class NGAdaptorJava extends NGAdaptor {
 		switch( response ) {
 			case NGResponseMultipart r -> {
 				final byte[] content = multipartContent( r );
-				sendBody( exchange, response.status(), bodyless, content.length, new ByteArrayInputStream( content ) );
+				sendBody( exchange, response.status(), bodyless, (long)content.length, new ByteArrayInputStream( content ) );
 			}
 			case NGStreamingResponse r -> {
 				try( final InputStream stream = r.contentInputStream()) {
@@ -141,19 +141,36 @@ public class NGAdaptorJava extends NGAdaptor {
 			}
 			case NGStandardResponse r -> {
 				final byte[] content = r.contentBytes();
-				sendBody( exchange, response.status(), bodyless, content.length, new ByteArrayInputStream( content ) );
+				sendBody( exchange, response.status(), bodyless, (long)content.length, new ByteArrayInputStream( content ) );
 			}
 			default -> throw new IllegalArgumentException( "Unknown response class: " + response.getClass().getName() );
 		}
 	}
 
 	/**
-	 * Sends the response's status and headers, and the given body of the given length
+	 * Sends the response's status and headers, and the given body of the given length. A body of unknown length (null) is sent chunked, each piece as it's read.
 	 */
-	private static void sendBody( final HttpExchange exchange, final int status, final boolean bodyless, final long length, final InputStream body ) throws IOException {
-		if( bodyless || length == 0 ) {
+	private static void sendBody( final HttpExchange exchange, final int status, final boolean bodyless, final Long length, final InputStream body ) throws IOException {
+		if( bodyless || (length != null && length == 0) ) {
 			// -1 tells the server there's no body
 			exchange.sendResponseHeaders( status, -1 );
+			return;
+		}
+
+		if( length == null ) {
+			// 0 tells the server to send the body chunked
+			exchange.sendResponseHeaders( status, 0 );
+
+			try( final OutputStream out = exchange.getResponseBody()) {
+				final byte[] buffer = new byte[8192];
+				int read;
+
+				while( (read = body.read( buffer )) != -1 ) {
+					out.write( buffer, 0, read );
+					out.flush();
+				}
+			}
+
 			return;
 		}
 

@@ -126,6 +126,14 @@ public class NGAdaptorJetty extends NGAdaptor {
 			//				return false;
 			//			}
 
+			writeResponse( ngResponse, jettyResponse, completion );
+			return true;
+		}
+
+		/**
+		 * Writes the given response, completing the given callback once it has been written
+		 */
+		static void writeResponse( final NGResponse ngResponse, final Response jettyResponse, final Callback completion ) {
 			jettyResponse.setStatus( ngResponse.status() );
 
 			for( final NGCookie ngCookie : ngResponse.cookies() ) {
@@ -149,10 +157,14 @@ public class NGAdaptorJetty extends NGAdaptor {
 					Content.copy( cs, jettyResponse, completion );
 				}
 				case NGStreamingResponse r -> {
-					final long contentLength = r.contentInputStreamLength();
+					final Long contentLength = r.contentInputStreamLength();
 					final Content.Source cs = Content.Source.from( r.contentInputStream() );
 
-					jettyResponse.getHeaders().put( "content-length", String.valueOf( contentLength ) );
+					// Without a length, the content is sent chunked, each piece as it's read
+					if( contentLength != null ) {
+						jettyResponse.getHeaders().put( "content-length", String.valueOf( contentLength ) );
+					}
+
 					Content.copy( cs, jettyResponse, completion );
 				}
 				case NGStandardResponse r -> {
@@ -167,8 +179,6 @@ public class NGAdaptorJetty extends NGAdaptor {
 					throw new RuntimeException( "Unknown response class: " + ngResponse.getClass().getName() );
 				}
 			}
-
-			return true;
 		}
 
 		/**
