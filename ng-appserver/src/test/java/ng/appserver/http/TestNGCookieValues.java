@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 public class TestNGCookieValues {
 
 	private static Map<String, List<String>> parse( final String... headerValues ) {
-		return NGCookieValues.parse( List.of( headerValues ) );
+		return NGRequestHead.parseCookieValues( List.of( headerValues ) );
 	}
 
 	@Test
