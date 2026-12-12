@@ -7,6 +7,8 @@ import java.util.TreeMap;
 import java.util.function.Function;
 
 import ng.appserver.http.NGRequest;
+import ng.appserver.http.NGRequestBody;
+import ng.appserver.http.NGRequests;
 import ng.appserver.http.NGResponse;
 import ng.appserver.templating.NGComponent;
 
@@ -17,7 +19,7 @@ import ng.appserver.templating.NGComponent;
  * The pieces:
  *
  * - TestPage: a template-less page whose three phases are observable and scriptable (set actionHandler/renderCallback, read the invoked-flags)
- * - TestRequest: a plain NGStandardRequest for a given URI and form values
+ * - TestRequest: a plain request for a given URI and form values
  * - TestContext: an NGContext wired directly to a given NGSession, bypassing cookie/session store resolution
  * - handle(): constructs the request + context pair and pushes it through a fresh NGComponentRequestHandler
  *
@@ -114,6 +116,11 @@ public class NGComponentRequestTestHarness {
 		@Override
 		public Map<String, List<String>> cookieValues() {
 			return Map.of();
+		}
+
+		@Override
+		public NGRequestBody body() {
+			return NGRequests.of( "GET", _uri, null, Map.of(), InputStream.nullInputStream(), null, null ).body();
 		}
 
 		@Override

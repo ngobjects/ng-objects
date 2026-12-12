@@ -16,7 +16,7 @@ import ng.appserver.NGContext;
 
 /**
  * What a request is apart from its body: its request line, headers and origin, and what's parsed from them.
- * The request implementations, which differ in their body, each hold one.
+ * A request holds one, beside its body.
  */
 
 final class NGRequestHead {

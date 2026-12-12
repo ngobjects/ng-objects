@@ -23,7 +23,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 
 
 public class TestNGMultipartRequest {
@@ -50,28 +50,32 @@ public class TestNGMultipartRequest {
 	/**
 	 * A request with the given query string and parts, counting how often its body is parsed (to collect the parts, or hand them over as they arrive)
 	 */
-	private static NGMultipartRequest request( final String queryString, final AtomicInteger reads, final Part... parts ) {
+	private static NGRequest request( final String queryString, final AtomicInteger reads, final Part... parts ) {
 		return request( queryString, reads, NGRequestLimits.DEFAULT, parts );
 	}
 
-	private static NGMultipartRequest request( final String queryString, final AtomicInteger reads, final NGRequestLimits limits, final Part... parts ) {
+	private static NGRequest request( final String queryString, final AtomicInteger reads, final NGRequestLimits limits, final Part... parts ) {
 		final Map<String, List<String>> headers = Map.of( "Content-Type", List.of( "multipart/form-data; boundary=x" ) );
 		final NGMultipartParser parser = ( body, boundary ) -> {
 			reads.incrementAndGet();
 			return List.of( parts ).iterator();
 		};
 
-		return new NGMultipartRequest( "POST", "/", queryString, headers, InputStream.nullInputStream(), "x", parser, limits, null );
+		return new NGStandardRequest( "POST", "/", queryString, headers, InputStream.nullInputStream(), null, parser, limits );
 	}
 
-	private static NGMultipartRequest request( final Part... parts ) {
+	private static NGRequestBody.Multipart multipart( final NGRequest request ) {
+		return (NGRequestBody.Multipart)request.body();
+	}
+
+	private static NGRequest request( final Part... parts ) {
 		return request( null, new AtomicInteger(), parts );
 	}
 
 	@Test
 	public void partsArentReadUntilNeeded() {
 		final AtomicInteger reads = new AtomicInteger();
-		final NGMultipartRequest request = request( null, reads, field( "a", "1" ) );
+		final NGRequest request = request( null, reads, field( "a", "1" ) );
 		request.uri();
 		request.headers();
 		request.toString();
@@ -81,9 +85,9 @@ public class TestNGMultipartRequest {
 	@Test
 	public void partsAreReadOnce() {
 		final AtomicInteger reads = new AtomicInteger();
-		final NGMultipartRequest request = request( null, reads, field( "a", "1" ), file( "f", "f.txt", "x" ) );
+		final NGRequest request = request( null, reads, field( "a", "1" ), file( "f", "f.txt", "x" ) );
 		request.formValues();
-		request.uploadedFiles();
+		multipart( request ).uploadedFiles();
 		request.formValueForKey( "a" );
 		assertEquals( 1, reads.get() );
 	}
@@ -95,21 +99,21 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void queryStringValuesComeBeforeTheFields() {
-		final NGMultipartRequest request = request( "a=query&q=1", new AtomicInteger(), field( "a", "field" ) );
+		final NGRequest request = request( "a=query&q=1", new AtomicInteger(), field( "a", "field" ) );
 		assertEquals( List.of( "query", "field" ), request.formValuesForKey( "a" ) );
 		assertEquals( "1", request.formValueForKey( "q" ) );
 	}
 
 	@Test
 	public void filesArentFormValues() {
-		final NGMultipartRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
+		final NGRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
 		assertEquals( Map.of( "a", List.of( "1" ) ), request.formValues() );
 	}
 
 	@Test
 	public void fieldsArentFiles() {
-		final NGMultipartRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
-		assertEquals( List.of( "f" ), List.copyOf( request.uploadedFiles().keySet() ) );
+		final NGRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
+		assertEquals( List.of( "f" ), List.copyOf( multipart( request ).uploadedFiles().keySet() ) );
 	}
 
 	@Test
@@ -125,7 +129,7 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void uploadedFile() throws IOException {
-		final Part file = request( file( "f", "notes.txt", "contents" ) ).uploadedFileForKey( "f" );
+		final Part file = multipart( request( file( "f", "notes.txt", "contents" ) ) ).uploadedFileForKey( "f" );
 		assertEquals( "notes.txt", file.filename() );
 		assertEquals( "application/octet-stream", file.contentType() );
 		assertEquals( 8, file.length() );
@@ -134,29 +138,29 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void aFileFieldSubmittedWithoutAFileIsAnEmptyFile() {
-		final Part file = request( file( "f", "", "" ) ).uploadedFileForKey( "f" );
+		final Part file = multipart( request( file( "f", "", "" ) ) ).uploadedFileForKey( "f" );
 		assertEquals( "", file.filename() );
 		assertEquals( 0, file.length() );
 	}
 
 	@Test
 	public void manyFilesWithOneField() {
-		final NGMultipartRequest request = request( file( "f", "a.txt", "a" ), file( "f", "b.txt", "b" ) );
-		assertEquals( List.of( "a.txt", "b.txt" ), request.uploadedFilesForKey( "f" ).stream().map( Part::filename ).toList() );
-		assertEquals( "a.txt", request.uploadedFileForKey( "f" ).filename() );
+		final NGRequest request = request( file( "f", "a.txt", "a" ), file( "f", "b.txt", "b" ) );
+		assertEquals( List.of( "a.txt", "b.txt" ), multipart( request ).uploadedFilesForKey( "f" ).stream().map( Part::filename ).toList() );
+		assertEquals( "a.txt", multipart( request ).uploadedFileForKey( "f" ).filename() );
 	}
 
 	@Test
 	public void noSuchFile() {
-		final NGMultipartRequest request = request( field( "a", "1" ) );
-		assertNull( request.uploadedFileForKey( "f" ) );
-		assertTrue( request.uploadedFilesForKey( "f" ).isEmpty() );
+		final NGRequest request = request( field( "a", "1" ) );
+		assertNull( multipart( request ).uploadedFileForKey( "f" ) );
+		assertTrue( multipart( request ).uploadedFilesForKey( "f" ).isEmpty() );
 	}
 
 	@Test
 	public void describingTheBodyDoesntReadIt() {
 		final AtomicInteger reads = new AtomicInteger();
-		final NGMultipartRequest request = request( null, reads, field( "a", "1" ) );
+		final NGRequest request = request( null, reads, field( "a", "1" ) );
 		assertEquals( "multipart/form-data; boundary=x", request.contentType() );
 		assertNull( request.contentLength() );
 		assertEquals( 0, reads.get() );
@@ -173,10 +177,10 @@ public class TestNGMultipartRequest {
 	@Test
 	public void incomingParts() {
 		final AtomicInteger reads = new AtomicInteger();
-		final NGMultipartRequest request = request( null, reads, field( "a", "1" ), file( "f", "f.txt", "x" ) );
+		final NGRequest request = request( null, reads, field( "a", "1" ), file( "f", "f.txt", "x" ) );
 		final List<String> names = new ArrayList<>();
 
-		for( final Part part : request.incomingParts() ) {
+		for( final Part part : multipart( request ).incomingParts() ) {
 			names.add( part.name() + ":" + part.isFile() );
 		}
 
@@ -186,51 +190,51 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void incomingPartsCanBeIteratedOnce() {
-		final Iterable<Part> parts = request( field( "a", "1" ) ).incomingParts();
+		final Iterable<Part> parts = multipart( request( field( "a", "1" ) ) ).incomingParts();
 		parts.iterator();
 		assertThrows( IllegalStateException.class, parts::iterator );
 	}
 
 	@Test
 	public void incomingPartsCanBeAskedForOnce() {
-		final NGMultipartRequest request = request( field( "a", "1" ) );
-		request.incomingParts();
-		assertThrows( IllegalStateException.class, request::incomingParts );
+		final NGRequest request = request( field( "a", "1" ) );
+		multipart( request ).incomingParts();
+		assertThrows( IllegalStateException.class, () -> multipart( request ).incomingParts() );
 	}
 
 	@Test
 	public void afterIncomingPartsFormValuesAreTheQueryStrings() {
-		final NGMultipartRequest request = request( "folder=x", new AtomicInteger(), field( "a", "1" ) );
-		request.incomingParts();
+		final NGRequest request = request( "folder=x", new AtomicInteger(), field( "a", "1" ) );
+		multipart( request ).incomingParts();
 		assertEquals( Map.of( "folder", List.of( "x" ) ), request.formValues() );
 	}
 
 	@Test
 	public void afterIncomingPartsUploadedFilesAreUnavailable() {
-		final NGMultipartRequest request = request( file( "f", "f.txt", "x" ) );
-		request.incomingParts();
-		assertThrows( IllegalStateException.class, request::uploadedFiles );
+		final NGRequest request = request( file( "f", "f.txt", "x" ) );
+		multipart( request ).incomingParts();
+		assertThrows( IllegalStateException.class, () -> multipart( request ).uploadedFiles() );
 	}
 
 	@Test
 	public void afterCollectingIncomingPartsAreTheCollectedOnes() throws IOException {
-		final NGMultipartRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
+		final NGRequest request = request( field( "a", "1" ), file( "f", "f.txt", "x" ) );
 		assertEquals( "1", request.formValueForKey( "a" ) );
 
 		final List<String> contents = new ArrayList<>();
 
-		for( final Part part : request.incomingParts() ) {
+		for( final Part part : multipart( request ).incomingParts() ) {
 			contents.add( new String( part.stream().readAllBytes(), StandardCharsets.UTF_8 ) );
 		}
 
 		// The field was already read for form values, and can still be read as a part
 		assertEquals( List.of( "1", "x" ), contents );
-		assertEquals( "x", new String( request.uploadedFileForKey( "f" ).stream().readAllBytes(), StandardCharsets.UTF_8 ) );
+		assertEquals( "x", new String( multipart( request ).uploadedFileForKey( "f" ).stream().readAllBytes(), StandardCharsets.UTF_8 ) );
 	}
 
 	@Test
 	public void afterCollectingTheRawBodyIsntKept() {
-		final NGMultipartRequest request = request( field( "a", "1" ) );
+		final NGRequest request = request( field( "a", "1" ) );
 		request.formValues();
 		final IllegalStateException e = assertThrows( IllegalStateException.class, request::contentBytes );
 		assertTrue( e.getMessage().contains( "formValues() or uploadedFiles()" ) );
@@ -240,7 +244,7 @@ public class TestNGMultipartRequest {
 	/**
 	 * A request whose "parser" reads the whole body as a single field named "body", so tests can tell whether parts come from the body
 	 */
-	private static NGMultipartRequest requestWithBody( final String body ) {
+	private static NGRequest requestWithBody( final String body ) {
 		final Map<String, List<String>> headers = Map.of( "Content-Type", List.of( "multipart/form-data; boundary=x" ) );
 		final NGMultipartParser parser = ( in, boundary ) -> {
 			try {
@@ -251,7 +255,7 @@ public class TestNGMultipartRequest {
 			}
 		};
 
-		return new NGMultipartRequest( "POST", "/", "q=1", headers, new ByteArrayInputStream( body.getBytes( StandardCharsets.UTF_8 ) ), "x", parser, NGRequestLimits.DEFAULT, null );
+		return new NGStandardRequest( "POST", "/", "q=1", headers, new ByteArrayInputStream( body.getBytes( StandardCharsets.UTF_8 ) ), null, parser, NGRequestLimits.DEFAULT );
 	}
 
 	@Test
@@ -261,7 +265,7 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void afterReadingTheRawBodyThePartsComeFromWhatsKept() {
-		final NGMultipartRequest request = requestWithBody( "--x raw" );
+		final NGRequest request = requestWithBody( "--x raw" );
 		assertEquals( "--x raw", request.contentString() );
 		assertEquals( "--x raw", request.formValueForKey( "body" ) );
 		assertEquals( "--x raw", request.contentString() );
@@ -269,27 +273,27 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void afterReadingTheRawBodyIncomingPartsComeFromWhatsKept() throws IOException {
-		final NGMultipartRequest request = requestWithBody( "--x raw" );
+		final NGRequest request = requestWithBody( "--x raw" );
 		request.contentBytes();
-		assertEquals( "--x raw", new String( request.incomingParts().iterator().next().stream().readAllBytes(), StandardCharsets.UTF_8 ) );
+		assertEquals( "--x raw", new String( multipart( request ).incomingParts().iterator().next().stream().readAllBytes(), StandardCharsets.UTF_8 ) );
 		assertEquals( "--x raw", request.contentString() );
 	}
 
 	@Test
 	public void afterStreamingTheRawBodyOnlyTheQueryStringRemains() throws IOException {
-		final NGMultipartRequest request = requestWithBody( "--x raw" );
+		final NGRequest request = requestWithBody( "--x raw" );
 		assertEquals( "--x raw", new String( request.contentStream().readAllBytes(), StandardCharsets.UTF_8 ) );
 		assertEquals( Map.of( "q", List.of( "1" ) ), request.formValues() );
 		final IllegalStateException e = assertThrows( IllegalStateException.class, request::contentBytes );
 		assertTrue( e.getMessage().contains( "contentStream()" ) );
-		assertThrows( IllegalStateException.class, request::uploadedFiles );
-		assertThrows( IllegalStateException.class, request::incomingParts );
+		assertThrows( IllegalStateException.class, () -> multipart( request ).uploadedFiles() );
+		assertThrows( IllegalStateException.class, () -> multipart( request ).incomingParts() );
 	}
 
 	@Test
 	public void afterIncomingPartsTheRawBodyIsGone() {
-		final NGMultipartRequest request = requestWithBody( "--x raw" );
-		request.incomingParts().iterator().next();
+		final NGRequest request = requestWithBody( "--x raw" );
+		multipart( request ).incomingParts().iterator().next();
 		final IllegalStateException e = assertThrows( IllegalStateException.class, request::contentString );
 		assertTrue( e.getMessage().contains( "incomingParts()" ) );
 	}
@@ -300,8 +304,8 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void collectedPartsHaveTheirLength() {
-		final NGMultipartRequest request = request( bytes( "f", "a.bin", 1234 ) );
-		assertEquals( 1234, request.uploadedFileForKey( "f" ).length() );
+		final NGRequest request = request( bytes( "f", "a.bin", 1234 ) );
+		assertEquals( 1234, multipart( request ).uploadedFileForKey( "f" ).length() );
 	}
 
 	@Test
@@ -309,9 +313,9 @@ public class TestNGMultipartRequest {
 		final NGRequestLimits limits = limits( 1000, null, 100, directory );
 		final byte[] content = "x".repeat( 1000 ).getBytes( StandardCharsets.UTF_8 );
 		final Part large = new Part( "f", "large.txt", Map.of(), () -> new ByteArrayInputStream( content ), null );
-		final NGMultipartRequest request = request( null, new AtomicInteger(), limits, large, bytes( "small", "small.bin", 50 ) );
+		final NGRequest request = request( null, new AtomicInteger(), limits, large, bytes( "small", "small.bin", 50 ) );
 
-		final Part kept = request.uploadedFileForKey( "f" );
+		final Part kept = multipart( request ).uploadedFileForKey( "f" );
 
 		try( var files = Files.list( directory ) ) {
 			assertEquals( 1, files.count(), "Only the part longer than maxMemoryPartLength should be in a temporary file" );
@@ -337,12 +341,12 @@ public class TestNGMultipartRequest {
 	@Test
 	public void contentLengthLimitCountsEveryPart( @TempDir final Path directory ) throws IOException {
 		final NGRequestLimits limits = limits( 1000, 100L, 10, directory );
-		final NGMultipartRequest withinLimit = request( null, new AtomicInteger(), limits, bytes( "a", "a", 60 ), bytes( "b", "b", 40 ) );
-		assertEquals( 100, withinLimit.uploadedFiles().values().stream().flatMap( List::stream ).mapToLong( Part::length ).sum() );
+		final NGRequest withinLimit = request( null, new AtomicInteger(), limits, bytes( "a", "a", 60 ), bytes( "b", "b", 40 ) );
+		assertEquals( 100, multipart( withinLimit ).uploadedFiles().values().stream().flatMap( List::stream ).mapToLong( Part::length ).sum() );
 		withinLimit._close();
 
-		final NGMultipartRequest tooLong = request( null, new AtomicInteger(), limits, bytes( "a", "a", 60 ), bytes( "b", "b", 41 ) );
-		assertThrows( IllegalArgumentException.class, tooLong::uploadedFiles );
+		final NGRequest tooLong = request( null, new AtomicInteger(), limits, bytes( "a", "a", 60 ), bytes( "b", "b", 41 ) );
+		assertThrows( IllegalArgumentException.class, () -> multipart( tooLong ).uploadedFiles() );
 
 		// What was kept before the limit was hit is still cleaned up
 		tooLong._close();
@@ -357,7 +361,7 @@ public class TestNGMultipartRequest {
 		final NGRequestLimits limits = limits( 1, 10L, 10, directory );
 		int count = 0;
 
-		for( final Part part : request( null, new AtomicInteger(), limits, bytes( "a", "a", 100 ), bytes( "b", "b", 100 ) ).incomingParts() ) {
+		for( final Part part : multipart( request( null, new AtomicInteger(), limits, bytes( "a", "a", 100 ), bytes( "b", "b", 100 ) ) ).incomingParts() ) {
 			assertEquals( 100, part.stream().readAllBytes().length );
 			count++;
 		}
@@ -370,16 +374,16 @@ public class TestNGMultipartRequest {
 	}
 
 	@Test
-	public void requestsOfMultipartContentAreMultipartRequests() {
+	public void requestsOfMultipartContentHaveMultipartBodies() {
 		final NGMultipartParser parser = ( body, boundary ) -> List.<Part> of().iterator();
 		final Map<String, List<String>> multipart = Map.of( "content-type", List.of( "multipart/form-data; boundary=\"abc=def\"" ) );
-		assertTrue( NGRequests.of( "POST", "/", null, multipart, InputStream.nullInputStream(), null, parser ) instanceof NGMultipartRequest );
+		assertTrue( NGRequests.of( "POST", "/", null, multipart, InputStream.nullInputStream(), null, parser ).body() instanceof NGRequestBody.Multipart );
 
 		// No parser, no boundary, or another content type: the body is left as it is
-		assertFalse( NGRequests.of( "POST", "/", null, multipart, InputStream.nullInputStream(), null, null ) instanceof NGMultipartRequest );
-		assertFalse( NGRequests.of( "POST", "/", null, Map.of( "Content-Type", List.of( "multipart/form-data" ) ), InputStream.nullInputStream(), null, parser ) instanceof NGMultipartRequest );
-		assertFalse( NGRequests.of( "POST", "/", null, Map.of( "Content-Type", List.of( "text/plain" ) ), InputStream.nullInputStream(), null, parser ) instanceof NGMultipartRequest );
-		assertTrue( NGRequests.of( "GET", "/", null, Map.of(), InputStream.nullInputStream(), null, parser ) instanceof NGStandardRequest );
+		assertFalse( NGRequests.of( "POST", "/", null, multipart, InputStream.nullInputStream(), null, null ).body() instanceof NGRequestBody.Multipart );
+		assertFalse( NGRequests.of( "POST", "/", null, Map.of( "Content-Type", List.of( "multipart/form-data" ) ), InputStream.nullInputStream(), null, parser ).body() instanceof NGRequestBody.Multipart );
+		assertFalse( NGRequests.of( "POST", "/", null, Map.of( "Content-Type", List.of( "text/plain" ) ), InputStream.nullInputStream(), null, parser ).body() instanceof NGRequestBody.Multipart );
+		assertTrue( NGRequests.of( "GET", "/", null, Map.of(), InputStream.nullInputStream(), null, parser ).body() instanceof NGRequestBody.Standard );
 	}
 
 	@Test
@@ -398,18 +402,18 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void anUploadedFileCanBeReadMoreThanOnce() throws IOException {
-		final NGMultipartRequest request = request( file( "f", "f.txt", "contents" ) );
-		final Part file = request.uploadedFileForKey( "f" );
+		final NGRequest request = request( file( "f", "f.txt", "contents" ) );
+		final Part file = multipart( request ).uploadedFileForKey( "f" );
 		assertEquals( "contents", new String( file.stream().readAllBytes(), StandardCharsets.UTF_8 ) );
 		assertEquals( "contents", new String( file.stream().readAllBytes(), StandardCharsets.UTF_8 ) );
-		assertEquals( "contents", new String( request.uploadedFileForKey( "f" ).stream().readAllBytes(), StandardCharsets.UTF_8 ) );
+		assertEquals( "contents", new String( multipart( request ).uploadedFileForKey( "f" ).stream().readAllBytes(), StandardCharsets.UTF_8 ) );
 	}
 
 	@Test
 	public void aLargeUploadedFileCanBeReadMoreThanOnce( @TempDir final Path directory ) throws IOException {
 		final byte[] content = "x".repeat( 1000 ).getBytes( StandardCharsets.UTF_8 );
-		final NGMultipartRequest request = request( null, new AtomicInteger(), limits( 1000, null, 100, directory ), new Part( "f", "big.txt", Map.of(), () -> new ByteArrayInputStream( content ), null ) );
-		final Part file = request.uploadedFileForKey( "f" );
+		final NGRequest request = request( null, new AtomicInteger(), limits( 1000, null, 100, directory ), new Part( "f", "big.txt", Map.of(), () -> new ByteArrayInputStream( content ), null ) );
+		final Part file = multipart( request ).uploadedFileForKey( "f" );
 		assertArrayEquals( content, file.stream().readAllBytes() );
 		assertArrayEquals( content, file.stream().readAllBytes() );
 		request._close();
@@ -417,13 +421,13 @@ public class TestNGMultipartRequest {
 
 	@Test
 	public void partsOverTheLimitAreRefusedFromThenOn( @TempDir final Path directory ) {
-		final NGMultipartRequest request = request( null, new AtomicInteger(), limits( 1000, 10L, 100, directory ), bytes( "f", "big.bin", 100 ) );
-		assertThrows( IllegalArgumentException.class, request::uploadedFiles );
+		final NGRequest request = request( null, new AtomicInteger(), limits( 1000, 10L, 100, directory ), bytes( "f", "big.bin", 100 ) );
+		assertThrows( IllegalArgumentException.class, () -> multipart( request ).uploadedFiles() );
 
 		// Collecting failed partway, so the parts are gone. Later reads say why, instead of returning the query string's form values as if the parts had been read as a stream
 		final IllegalStateException e = assertThrows( IllegalStateException.class, request::formValues );
 		assertTrue( e.getMessage().contains( "collecting its parts failed" ) );
-		assertThrows( IllegalStateException.class, request::uploadedFiles );
+		assertThrows( IllegalStateException.class, () -> multipart( request ).uploadedFiles() );
 		request._close();
 	}
 }

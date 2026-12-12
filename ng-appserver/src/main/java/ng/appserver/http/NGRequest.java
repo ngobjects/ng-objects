@@ -15,11 +15,11 @@ import ng.appserver.NGContext;
 /**
  * Represents a request entering the system
  *
- * A multipart/form-data request is an NGMultipartRequest, which also has the files uploaded with it. NGRequests.of() creates the request a content type calls for.
+ * What the body is (body()) is decided by the content type when the request is created: a multipart/form-data body also has the files uploaded with it, read through NGRequestBody.Multipart.
  *
- * The body arrives once, and can be read in several ways: in full (contentBytes(), contentString()), as a stream (contentStream()), as form values (formValues()), or, for a multipart request, as uploaded files or incoming parts.
+ * The body arrives once, and can be read in several ways: in full (contentBytes(), contentString()), as a stream (contentStream()), as form values (formValues()), or, for a multipart body, as uploaded files or incoming parts.
  * - Reading it in full (contentBytes(), contentString(), and formValues() on a form-encoded body) keeps the bytes, so later reads of any kind are served from them.
- * - Collecting a multipart request's parts (formValues(), uploadedFiles()) keeps the parts but not the body as it arrived, so later reads of parts are served from them, while reading the body in full or as a stream is refused.
+ * - Collecting a multipart body's parts (formValues(), uploadedFiles()) keeps the parts but not the body as it arrived, so later reads of parts are served from them, while reading the body in full or as a stream is refused.
  * - Reading it as a stream (contentStream(), incomingParts()) keeps nothing, so it can't be read again, and form values then hold only the query string's.
  * A read that can't be served says what read the body before, or why reading it failed. contentType() and contentLength() describe the body without reading it.
  *
@@ -131,7 +131,12 @@ public interface NGRequest {
 	}
 
 	/**
-	 * @return The request's body, read in full and kept. A multipart request's body as it arrived, boundaries and all.
+	 * @return What the request's body is: multipart, or standard. For reading a multipart body's uploaded files and parts.
+	 */
+	public NGRequestBody body();
+
+	/**
+	 * @return The request's body, read in full and kept. A multipart body as it arrived, boundaries and all.
 	 * @throws IllegalStateException If the body was already read in a way that didn't keep it
 	 */
 	public byte[] contentBytes();

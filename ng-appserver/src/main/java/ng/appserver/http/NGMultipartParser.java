@@ -3,7 +3,7 @@ package ng.appserver.http;
 import java.io.InputStream;
 import java.util.Iterator;
 
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 
 /**
  * Splits a multipart body into its parts. Provided by the adaptor.

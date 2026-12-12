@@ -5,8 +5,8 @@ import java.util.List;
 
 import ng.appserver.NGActionResults;
 import ng.appserver.NGContext;
-import ng.appserver.http.NGMultipartRequest;
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 import ng.appserver.templating.NGComponent;
 
 /**
@@ -34,8 +34,8 @@ public class TAFileUploadMultiplePage extends NGComponent {
 	public NGActionResults receive() {
 
 		// A form with enctype="multipart/form-data" is submitted as a multipart request
-		if( context().request() instanceof NGMultipartRequest request ) {
-			for( final Part file : request.uploadedFilesForKey( FIELD_NAME ) ) {
+		if( context().request().body() instanceof NGRequestBody.Multipart multipart ) {
+			for( final Part file : multipart.uploadedFilesForKey( FIELD_NAME ) ) {
 
 				// A field submitted without any file chosen sends one empty file with an empty name
 				if( !file.filename().isEmpty() ) {

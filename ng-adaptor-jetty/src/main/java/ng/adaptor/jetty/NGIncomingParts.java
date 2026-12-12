@@ -17,7 +17,7 @@ import org.eclipse.jetty.http.HttpFields;
 import org.eclipse.jetty.http.MultiPart;
 import org.eclipse.jetty.io.Content;
 
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 
 /**
  * A multipart body's parts, read from the body as they're asked for. Jetty's parser does the parsing; this hands its parts over one at a time.

@@ -22,9 +22,8 @@ import ng.appserver.NGComponentRequestTestHarness.TestRequest;
 import ng.appserver.NGContext;
 import ng.appserver.NGSession;
 import ng.appserver.http.NGMultipartParser;
-import ng.appserver.http.NGMultipartRequest;
-import ng.appserver.http.NGMultipartRequest.Part;
 import ng.appserver.http.NGRequest;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 import ng.appserver.http.NGRequests;
 import ng.appserver.http.NGResponses;
 import ng.appserver.http.NGStandardResponse;
@@ -79,9 +78,9 @@ public class TestNGFileUpload {
 		}
 	}
 
-	private static NGMultipartRequest multipartRequest( final Part... parts ) {
+	private static NGRequest multipartRequest( final Part... parts ) {
 		final NGMultipartParser parser = ( body, boundary ) -> List.of( parts ).iterator();
-		return (NGMultipartRequest)NGRequests.of( "POST", "/no/1.0", null, Map.of( "Content-Type", List.of( "multipart/form-data; boundary=x" ) ), InputStream.nullInputStream(), null, parser );
+		return NGRequests.of( "POST", "/no/1.0", null, Map.of( "Content-Type", List.of( "multipart/form-data; boundary=x" ) ), InputStream.nullInputStream(), null, parser );
 	}
 
 	private static Part file( final String name, final String filename, final String content ) {

@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import ng.appserver.NGContext;
-import ng.appserver.http.NGMultipartRequest;
+import ng.appserver.http.NGRequestBody;
 import ng.appserver.http.NGRequest;
 import ng.appserver.http.NGResponse;
 import ng.appserver.privates.NGHTMLUtilities;
@@ -76,7 +76,7 @@ public class NGFileUpload extends NGDynamicElement {
 	public void takeValuesFromRequest( NGRequest request, NGContext context ) {
 		final String name = name( context );
 
-		if( !(request instanceof NGMultipartRequest multipartRequest) ) {
+		if( !(request.body() instanceof NGRequestBody.Multipart multipart) ) {
 
 			// A form that isn't multipart submits a file field's filename as a plain value, and the file itself not at all
 			if( !request.formValuesForKey( name ).isEmpty() ) {
@@ -86,7 +86,7 @@ public class NGFileUpload extends NGDynamicElement {
 			return;
 		}
 
-		final List<NGMultipartRequest.Part> files = multipartRequest.uploadedFilesForKey( name );
+		final List<NGRequestBody.Multipart.Part> files = multipart.uploadedFilesForKey( name );
 
 		if( !files.isEmpty() ) {
 
@@ -95,7 +95,7 @@ public class NGFileUpload extends NGDynamicElement {
 				throw new IllegalStateException( "The request contains %s files uploaded with the field '%s'. I can only handle one at a time.".formatted( files.size(), name ) );
 			}
 
-			final NGMultipartRequest.Part file = files.get( 0 );
+			final NGRequestBody.Multipart.Part file = files.get( 0 );
 
 			if( _filenameAssociation != null ) {
 				_filenameAssociation.setValue( file.filename(), context.component() );

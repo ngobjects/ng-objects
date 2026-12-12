@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.TreeMap;
 
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 
 /**
  * A multipart/form-data body's parts (RFC 7578), read from the body as they're asked for. Its constructor is this adaptor's NGMultipartParser.

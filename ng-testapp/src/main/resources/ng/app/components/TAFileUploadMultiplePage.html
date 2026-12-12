@@ -4,8 +4,8 @@
 		An input with the <code>multiple</code> attribute lets the user choose several files at once, and the browser sends them all under the field's name.
 		<code>&lt;wo:fileUpload&gt;</code> handles one file per field, so this page uses a plain input and reads the files from the request in its action:
 	</p>
-	<pre><code>if( context().request() instanceof NGMultipartRequest request ) {
-	for( Part file : request.uploadedFilesForKey( "files" ) ) { ... }
+	<pre><code>if( context().request().body() instanceof NGRequestBody.Multipart multipart ) {
+	for( Part file : multipart.uploadedFilesForKey( "files" ) ) { ... }
 }</code></pre>
 	<p>Choose several files at once and upload them.</p>
 

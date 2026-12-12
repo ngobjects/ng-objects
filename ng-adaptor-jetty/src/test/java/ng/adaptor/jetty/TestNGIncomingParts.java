@@ -18,7 +18,7 @@ import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 
 public class TestNGIncomingParts {
 

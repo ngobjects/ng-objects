@@ -13,8 +13,8 @@ import java.util.List;
 import ng.appserver.NGActionResults;
 import ng.appserver.NGApplication;
 import ng.appserver.directactions.NGDirectAction;
-import ng.appserver.http.NGMultipartRequest;
-import ng.appserver.http.NGMultipartRequest.Part;
+import ng.appserver.http.NGRequestBody;
+import ng.appserver.http.NGRequestBody.Multipart.Part;
 import ng.appserver.http.NGRequest;
 import ng.appserver.http.NGResponses;
 import ng.appserver.http.NGResponse;
@@ -64,10 +64,10 @@ public class DirectAction extends NGDirectAction {
 	public NGActionResults incomingPartsAction() {
 		final TAIncomingPartsPage page = pageWithName( TAIncomingPartsPage.class );
 
-		if( request() instanceof NGMultipartRequest multipartRequest ) {
+		if( request().body() instanceof NGRequestBody.Multipart multipart ) {
 			final List<ReceivedPart> receivedParts = new ArrayList<>();
 
-			for( final Part part : multipartRequest.incomingParts() ) {
+			for( final Part part : multipart.incomingParts() ) {
 				final long started = System.currentTimeMillis();
 
 				try {
@@ -82,7 +82,7 @@ public class DirectAction extends NGDirectAction {
 			page.receivedParts = receivedParts;
 
 			// The query string's form values are available, even when the parts have been read as they arrived
-			page.folder = multipartRequest.formValueForKey( "folder" );
+			page.folder = request().formValueForKey( "folder" );
 		}
 
 		return page;

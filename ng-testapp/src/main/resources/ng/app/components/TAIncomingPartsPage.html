@@ -1,11 +1,11 @@
 <wo:TALook>
 	<h5>File upload: incoming parts</h5>
 	<p>
-		A form is uploaded as a multipart request: its fields and files arrive as a sequence of <em>parts</em>.
+		A form is uploaded with a multipart body: its fields and files arrive as a sequence of <em>parts</em>.
 		Usually the framework collects the whole request before your code runs, as the other upload pages do. For very large uploads, a direct action or route can instead read the parts <em>as they arrive</em>, never keeping more than a small buffer of the upload in memory or on disk:
 	</p>
-	<pre><code>if( request() instanceof NGMultipartRequest request ) {
-	for( Part part : request.incomingParts() ) {
+	<pre><code>if( request().body() instanceof NGRequestBody.Multipart multipart ) {
+	for( Part part : multipart.incomingParts() ) {
 		part.stream().transferTo( storage );
 	}
 }</code></pre>

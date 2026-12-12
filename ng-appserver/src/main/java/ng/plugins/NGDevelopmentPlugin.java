@@ -8,7 +8,7 @@ import org.slf4j.LoggerFactory;
 
 import ng.appserver.NGActionResults;
 import ng.appserver.NGApplication;
-import ng.appserver.http.NGMultipartRequest;
+import ng.appserver.http.NGRequestBody;
 import ng.appserver.http.NGRequest;
 import ng.appserver.http.NGResponses;
 import ng.appserver.http.NGResponse;
@@ -179,7 +179,7 @@ public class NGDevelopmentPlugin implements NGPlugin {
 		}
 
 		// A multipart request's snippet is a form field, read above as a form value. Its raw body, boundaries and all, isn't a snippet
-		if( request instanceof NGMultipartRequest ) {
+		if( request.body() instanceof NGRequestBody.Multipart ) {
 			return null;
 		}
 
